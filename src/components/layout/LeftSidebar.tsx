@@ -4,17 +4,21 @@ import { ExplorerSidebar } from '@/components/explorer/ExplorerSidebar';
 import { SearchSidebar } from '@/components/explorer/SearchSidebar';
 import { SourceControlSidebar } from '@/components/git/SourceControlSidebar';
 import { ExtensionsSidebar } from '@/components/extensions/ExtensionsSidebar';
+import { NavModule } from '@/types/ide';
+
+const SIDEBAR_MODULES: NavModule[] = [
+  'explorer',
+  'search',
+  'git',
+  'extensions',
+];
 
 export const LeftSidebar: React.FC = () => {
   const activeModule = useWorkbenchStore((s) => s.activeModule);
   const sidebarOpen = useWorkbenchStore((s) => s.sidebarOpen);
   const sidebarWidth = useWorkbenchStore((s) => s.sidebarWidth);
 
-  if (
-    !sidebarOpen ||
-    activeModule === 'api' ||
-    activeModule === 'settings'
-  ) {
+  if (!sidebarOpen || !SIDEBAR_MODULES.includes(activeModule)) {
     return null;
   }
 

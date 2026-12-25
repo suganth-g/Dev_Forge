@@ -1,19 +1,27 @@
 import React from 'react';
 import {
+  Activity,
+  Blocks,
   Command,
   FileCode2,
   FilePlus,
   FolderInput,
+  FolderKanban,
   GitBranch,
   Globe,
   History,
+  Plug,
   TerminalSquare,
+  Workflow,
 } from 'lucide-react';
 import { useWorkbenchStore } from '@/stores/useWorkbenchStore';
 
 const SHORTCUT_HINTS = [
   { label: 'Quick Open File', keys: 'Ctrl + P' },
   { label: 'Command Palette', keys: 'Ctrl + K' },
+  { label: 'Quick Project Switcher', keys: 'Ctrl + Alt + P' },
+  { label: 'Integration Center', keys: 'Ctrl + Shift + I' },
+  { label: 'Extension Marketplace', keys: 'Ctrl + Shift + M' },
   { label: 'Integrated Terminal', keys: 'Ctrl + `' },
   { label: 'Source Control', keys: 'Ctrl + Shift + G' },
   { label: 'Save Active File', keys: 'Ctrl + S' },
@@ -24,6 +32,8 @@ export const WelcomePage: React.FC = () => {
   const workspaceName = useWorkbenchStore((s) => s.workspaceName);
   const workspaceRoot = useWorkbenchStore((s) => s.workspaceRoot);
   const isRealWorkspace = useWorkbenchStore((s) => s.isRealWorkspace);
+  const workspaceProfiles = useWorkbenchStore((s) => s.workspaceProfiles);
+  const recentFiles = useWorkbenchStore((s) => s.recentFiles);
 
   const openWorkspaceDialog = useWorkbenchStore((s) => s.openWorkspaceDialog);
   const triggerNewFileInExplorer = useWorkbenchStore(
@@ -36,6 +46,8 @@ export const WelcomePage: React.FC = () => {
   );
   const setShowWelcomePage = useWorkbenchStore((s) => s.setShowWelcomePage);
   const openFile = useWorkbenchStore((s) => s.openFile);
+  const openFileAtLocation = useWorkbenchStore((s) => s.openFileAtLocation);
+  const switchWorkspace = useWorkbenchStore((s) => s.switchWorkspace);
 
   const lastSavedWorkspace = localStorage.getItem('devforge.lastWorkspaceRoot');
 
@@ -64,7 +76,7 @@ export const WelcomePage: React.FC = () => {
           {/* Start Section */}
           <div className="space-y-3">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
-              Start
+              Start &amp; Ecosystem
             </h2>
 
             <div className="space-y-2">
@@ -107,17 +119,17 @@ export const WelcomePage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setShowWelcomePage(false);
-                  setActiveBottomTab('terminal');
+                  setActiveModule('integrations');
                 }}
                 className="w-full flex items-center gap-3 p-3 rounded-md border border-border-subtle bg-panel hover:border-accent-primary/50 hover:bg-elevated text-left transition-colors"
               >
-                <TerminalSquare className="w-4 h-4 text-accent-primary shrink-0" />
+                <Plug className="w-4 h-4 text-accent-primary shrink-0" />
                 <div>
                   <p className="text-xs font-medium text-text-primary">
-                    Open Integrated Terminal
+                    Integration Center
                   </p>
                   <p className="text-[11px] text-text-muted">
-                    PowerShell & Command Prompt sessions
+                    GitHub, GitLab, Bitbucket, VS Code &amp; External APIs
                   </p>
                 </div>
               </button>
@@ -126,17 +138,17 @@ export const WelcomePage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setShowWelcomePage(false);
-                  setActiveModule('git');
+                  setActiveModule('marketplace');
                 }}
                 className="w-full flex items-center gap-3 p-3 rounded-md border border-border-subtle bg-panel hover:border-accent-primary/50 hover:bg-elevated text-left transition-colors"
               >
-                <GitBranch className="w-4 h-4 text-accent-secondary shrink-0" />
+                <Blocks className="w-4 h-4 text-accent-secondary shrink-0" />
                 <div>
                   <p className="text-xs font-medium text-text-primary">
-                    Source Control & Git Graph
+                    Extension Marketplace
                   </p>
                   <p className="text-[11px] text-text-muted">
-                    Stage, commit, branch, and view diffs
+                    Install, enable, manage permissions &amp; version updates
                   </p>
                 </div>
               </button>
@@ -152,10 +164,84 @@ export const WelcomePage: React.FC = () => {
                 <Globe className="w-4 h-4 text-status-warning shrink-0" />
                 <div>
                   <p className="text-xs font-medium text-text-primary">
-                    API Studio
+                    API &amp; Webhook Studio
                   </p>
                   <p className="text-[11px] text-text-muted">
-                    Inspect endpoints & request payloads
+                    Execute HTTP requests, endpoint registry &amp; webhook logs
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowWelcomePage(false);
+                  setActiveModule('workspaces');
+                }}
+                className="w-full flex items-center gap-3 p-3 rounded-md border border-border-subtle bg-panel hover:border-accent-primary/50 hover:bg-elevated text-left transition-colors"
+              >
+                <FolderKanban className="w-4 h-4 text-accent-primary shrink-0" />
+                <div>
+                  <p className="text-xs font-medium text-text-primary">
+                    Workspaces &amp; Project Backups
+                  </p>
+                  <p className="text-[11px] text-text-muted">
+                    Multi-project switching, configuration &amp; snapshots
+                  </p>
+                </div>
+              </button>
+
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowWelcomePage(false);
+                    setActiveBottomTab('terminal');
+                  }}
+                  className="flex items-center justify-center gap-1.5 p-2.5 rounded-md border border-border-subtle bg-panel hover:bg-elevated text-xs text-text-primary"
+                >
+                  <TerminalSquare className="w-3.5 h-3.5 text-accent-primary" />
+                  <span>Terminal</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowWelcomePage(false);
+                    setActiveModule('git');
+                  }}
+                  className="flex items-center justify-center gap-1.5 p-2.5 rounded-md border border-border-subtle bg-panel hover:bg-elevated text-xs text-text-primary"
+                >
+                  <GitBranch className="w-3.5 h-3.5 text-accent-secondary" />
+                  <span>Git</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowWelcomePage(false);
+                    setActiveModule('timeline');
+                  }}
+                  className="flex items-center justify-center gap-1.5 p-2.5 rounded-md border border-border-subtle bg-panel hover:bg-elevated text-xs text-text-primary"
+                >
+                  <Activity className="w-3.5 h-3.5 text-status-success" />
+                  <span>Timeline</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowWelcomePage(false);
+                  setActiveModule('automation');
+                }}
+                className="w-full flex items-center gap-3 p-3 rounded-md border border-border-subtle bg-panel hover:border-accent-primary/50 hover:bg-elevated text-left transition-colors"
+              >
+                <Workflow className="w-4 h-4 text-accent-secondary shrink-0" />
+                <div>
+                  <p className="text-xs font-medium text-text-primary">
+                    Automation &amp; Workflow Engine
+                  </p>
+                  <p className="text-[11px] text-text-muted">
+                    Visual workflow builder, triggers, schedules &amp; monitoring
                   </p>
                 </div>
               </button>
@@ -208,6 +294,56 @@ export const WelcomePage: React.FC = () => {
                 </div>
               </div>
             </div>
+
+            {workspaceProfiles.length > 0 && (
+              <div className="space-y-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+                  Recent Workspaces
+                </h2>
+                <div className="rounded-md border border-border-subtle bg-panel divide-y divide-border-subtle">
+                  {workspaceProfiles.slice(0, 4).map((ws) => (
+                    <button
+                      key={ws.id}
+                      type="button"
+                      onClick={() => void switchWorkspace(ws.id)}
+                      className="w-full flex items-center justify-between px-3 py-2 text-left text-xs hover:bg-hover"
+                    >
+                      <span className="font-medium text-text-primary truncate">
+                        {ws.name}
+                      </span>
+                      <span className="text-[10px] font-mono text-text-muted truncate max-w-[180px] ml-2">
+                        {ws.rootPath ?? 'Demo'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {recentFiles.length > 0 && (
+              <div className="space-y-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+                  Recent Files
+                </h2>
+                <div className="rounded-md border border-border-subtle bg-panel divide-y divide-border-subtle">
+                  {recentFiles.slice(0, 4).map((rf) => (
+                    <button
+                      key={`${rf.workspaceId}-${rf.path}`}
+                      type="button"
+                      onClick={() => void openFileAtLocation(rf.path)}
+                      className="w-full flex items-center justify-between px-3 py-2 text-left text-xs hover:bg-hover"
+                    >
+                      <span className="font-mono text-text-primary truncate">
+                        {rf.name}
+                      </span>
+                      <span className="text-[10px] font-mono text-text-muted truncate max-w-[180px] ml-2">
+                        {rf.workspaceName}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="space-y-3">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">

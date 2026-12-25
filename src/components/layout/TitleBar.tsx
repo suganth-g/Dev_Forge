@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Bell,
+  ChevronDown,
   Copy,
   Home,
   LogOut,
@@ -28,6 +30,18 @@ export const TitleBar: React.FC = () => {
   const toggleBottomPanel = useWorkbenchStore((s) => s.toggleBottomPanel);
   const toggleRightPanel = useWorkbenchStore((s) => s.toggleRightPanel);
   const setCommandPaletteOpen = useWorkbenchStore((s) => s.setCommandPaletteOpen);
+  const setProjectSwitcherOpen = useWorkbenchStore(
+    (s) => s.setProjectSwitcherOpen
+  );
+  const notifications = useWorkbenchStore((s) => s.notifications);
+  const notificationCenterOpen = useWorkbenchStore(
+    (s) => s.notificationCenterOpen
+  );
+  const setNotificationCenterOpen = useWorkbenchStore(
+    (s) => s.setNotificationCenterOpen
+  );
+
+  const unreadNotifications = notifications.filter((n) => !n.read).length;
 
   const [isMaximized, setIsMaximized] = useState(false);
 
@@ -50,11 +64,17 @@ export const TitleBar: React.FC = () => {
           </span>
         </div>
         <span className="text-border-strong text-xs">/</span>
-        <span className="text-xs text-text-secondary font-mono truncate max-w-[180px]">
-          {workspaceName}
-        </span>
+        <button
+          type="button"
+          onClick={() => setProjectSwitcherOpen(true)}
+          title="Switch Project Workspace (Ctrl+Alt+P)"
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-hover text-xs text-text-secondary hover:text-text-primary font-mono truncate max-w-[190px] transition-colors"
+        >
+          <span className="truncate">{workspaceName}</span>
+          <ChevronDown className="w-3 h-3 shrink-0 text-text-muted" />
+        </button>
         <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-active text-accent-primary border border-accent-primary/20">
-          Phase 4
+          Phase 6
         </span>
       </div>
 
@@ -90,6 +110,23 @@ export const TitleBar: React.FC = () => {
               }`}
             >
               <Home className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setNotificationCenterOpen(!notificationCenterOpen)}
+              title="Notifications (Ctrl+Alt+N)"
+              className={`relative p-1.5 rounded transition-colors ${
+                notificationCenterOpen
+                  ? 'text-accent-primary bg-hover'
+                  : 'text-text-secondary hover:text-text-primary hover:bg-hover'
+              }`}
+            >
+              <Bell className="w-3.5 h-3.5" />
+              {unreadNotifications > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[13px] h-[13px] px-0.5 rounded-full bg-accent-primary text-[#0D1117] text-[9px] font-bold flex items-center justify-center leading-none">
+                  {unreadNotifications}
+                </span>
+              )}
             </button>
             <span className="hidden md:inline text-[11px] text-text-secondary mr-1">
               {userName}

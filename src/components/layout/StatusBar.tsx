@@ -1,13 +1,16 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   AlertTriangle,
+  ArrowUpCircle,
   CheckCircle2,
   GitBranch,
   Info,
+  Plug,
   Sparkles,
+  Workflow,
 } from 'lucide-react';
 import { useWorkbenchStore } from '@/stores/useWorkbenchStore';
-import { SAMPLE_PROBLEMS } from '@/services/sampleWorkspace';
+import { computeExtensionProblems } from '@/services/extensionRuntime';
 
 export const StatusBar: React.FC = () => {
   const isRealWorkspace = useWorkbenchStore((s) => s.isRealWorkspace);
@@ -18,6 +21,13 @@ export const StatusBar: React.FC = () => {
   const gitBranches = useWorkbenchStore((s) => s.gitBranches);
   const openTabs = useWorkbenchStore((s) => s.openTabs);
   const activeTabId = useWorkbenchStore((s) => s.activeTabId);
+  const fileContents = useWorkbenchStore((s) => s.fileContents);
+  const extensionManifests = useWorkbenchStore((s) => s.extensionManifests);
+  const extensionUpdatesCount = useWorkbenchStore(
+    (s) => s.extensionUpdatesCount
+  );
+  const integrations = useWorkbenchStore((s) => s.integrations);
+  const workflows = useWorkbenchStore((s) => s.workflows);
   const cursorPosition = useWorkbenchStore((s) => s.cursorPosition);
   const editorTabSize = useWorkbenchStore((s) => s.editorTabSize);
   const setActiveModule = useWorkbenchStore((s) => s.setActiveModule);
@@ -33,8 +43,24 @@ export const StatusBar: React.FC = () => {
         : gitBranches.find((b) => b.isCurrent)?.name ?? 'main';
   const activeTab = openTabs.find((t) => t.id === activeTabId);
 
-  const warningCount = SAMPLE_PROBLEMS.filter((p) => p.severity === 'warning').length;
-  const infoCount = SAMPLE_PROBLEMS.filter((p) => p.severity === 'info').length;
+  const problems = useMemo(
+    () =>
+      computeExtensionProblems(
+        extensionManifests,
+        openTabs,
+        fileContents,
+        isRealWorkspace
+      ),
+    [extensionManifests, openTabs, fileContents, isRealWorkspace]
+  );
+
+  const warningCount = problems.filter(
+    (p) => p.severity === 'warning' || p.severity === 'error'
+  ).length;
+  const infoCount = problems.filter((p) => p.severity === 'info').length;
+  const connectedIntegrations = integrations.filter(
+    (i) => i.status === 'connected'
+  ).length;
 
   return (
     <footer className="h-6 shrink-0 flex items-center justify-between border-t border-border-subtle bg-panel px-2.5 text-[11px] text-text-secondary">
@@ -72,7 +98,43 @@ export const StatusBar: React.FC = () => {
           </span>
         </button>
 
-        <span className="hidden md:flex items-center gap-1.5 text-text-muted">
+        <button
+          type="button"
+          onClick={() => setActiveModule('integrations')}
+          className="hidden sm:flex items-center gap-1 hover:text-text-primary transition-colors"
+          title="Open Integration Center (Ctrl+Shift+I)"
+        >
+          <Plug className="w-3 h-3 text-accent-primary" />
+          <span>
+            {connectedIntegrations}/{integrations.length || 6} Connected
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveModule('automation')}
+          className="hidden md:flex items-center gap-1 hover:text-text-primary transition-colors"
+          title="Open Automation & Workflow Engine (Ctrl+Alt+A)"
+        >
+          <Workflow className="w-3 h-3 text-accent-secondary" />
+          <span>
+            {workflows.filter((w) => w.status === 'active').length} Workflows
+          </span>
+        </button>
+
+        {extensionUpdatesCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setActiveModule('marketplace')}
+            className="hidden md:flex items-center gap-1 text-accent-primary hover:underline"
+            title="Extension Updates Available"
+          >
+            <ArrowUpCircle className="w-3 h-3" />
+            <span>{extensionUpdatesCount} Ext Update(s)</span>
+          </button>
+        )}
+
+        <span className="hidden lg:flex items-center gap-1.5 text-text-muted">
           <CheckCircle2 className="w-3 h-3 text-status-success" />
           <span>Workbench Ready</span>
         </span>

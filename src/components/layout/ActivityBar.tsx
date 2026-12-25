@@ -1,11 +1,15 @@
 import React from 'react';
 import {
+  Activity,
   Blocks,
   Files,
+  FolderKanban,
   GitBranch,
   Globe,
+  Plug,
   Search,
   Settings,
+  Workflow,
 } from 'lucide-react';
 import { useWorkbenchStore } from '@/stores/useWorkbenchStore';
 import { NavModule } from '@/types/ide';
@@ -20,8 +24,22 @@ const TOP_ITEMS: NavItem[] = [
   { id: 'explorer', label: 'Explorer', icon: Files },
   { id: 'search', label: 'Search', icon: Search },
   { id: 'git', label: 'Source Control', icon: GitBranch },
-  { id: 'api', label: 'API Studio', icon: Globe },
-  { id: 'extensions', label: 'Extensions', icon: Blocks },
+  { id: 'api', label: 'API & Webhook Studio', icon: Globe },
+  { id: 'integrations', label: 'Integration Center', icon: Plug },
+  { id: 'extensions', label: 'Extensions & Marketplace', icon: Blocks },
+  { id: 'workspaces', label: 'Workspaces & Backups', icon: FolderKanban },
+  { id: 'timeline', label: 'Activity Timeline', icon: Activity },
+  { id: 'automation', label: 'Automation & Workflows', icon: Workflow },
+];
+
+const FULL_MODULES: NavModule[] = [
+  'api',
+  'integrations',
+  'marketplace',
+  'workspaces',
+  'timeline',
+  'automation',
+  'settings',
 ];
 
 export const ActivityBar: React.FC = () => {
@@ -29,12 +47,23 @@ export const ActivityBar: React.FC = () => {
   const sidebarOpen = useWorkbenchStore((s) => s.sidebarOpen);
   const setActiveModule = useWorkbenchStore((s) => s.setActiveModule);
   const gitChangesCount = useWorkbenchStore((s) => s.gitChanges.length);
+  const extensionUpdatesCount = useWorkbenchStore(
+    (s) => s.extensionUpdatesCount
+  );
+  const runningWorkflowsCount = useWorkbenchStore(
+    (s) =>
+      s.workflowRuns.filter(
+        (r) => r.status === 'running' || r.status === 'queued'
+      ).length
+  );
 
   const renderButton = (item: NavItem) => {
     const Icon = item.icon;
+    const matchesMarketplace =
+      item.id === 'extensions' && activeModule === 'marketplace';
     const isSelected =
-      activeModule === item.id &&
-      (item.id === 'api' || item.id === 'settings' || sidebarOpen);
+      (activeModule === item.id || matchesMarketplace) &&
+      (FULL_MODULES.includes(item.id) || matchesMarketplace || sidebarOpen);
 
     return (
       <button
@@ -55,6 +84,16 @@ export const ActivityBar: React.FC = () => {
         {item.id === 'git' && gitChangesCount > 0 && (
           <span className="absolute right-1.5 bottom-1.5 min-w-[15px] h-[15px] px-1 rounded-full bg-accent-primary text-[#0D1117] text-[9px] font-bold flex items-center justify-center leading-none">
             {gitChangesCount}
+          </span>
+        )}
+        {item.id === 'extensions' && extensionUpdatesCount > 0 && (
+          <span className="absolute right-1.5 bottom-1.5 min-w-[15px] h-[15px] px-1 rounded-full bg-accent-secondary text-white text-[9px] font-bold flex items-center justify-center leading-none">
+            {extensionUpdatesCount}
+          </span>
+        )}
+        {item.id === 'automation' && runningWorkflowsCount > 0 && (
+          <span className="absolute right-1.5 bottom-1.5 min-w-[15px] h-[15px] px-1 rounded-full bg-status-success text-[#0D1117] text-[9px] font-bold flex items-center justify-center leading-none">
+            {runningWorkflowsCount}
           </span>
         )}
       </button>

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   AlertTriangle,
   Bug,
@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useWorkbenchStore } from '@/stores/useWorkbenchStore';
-import { SAMPLE_PROBLEMS } from '@/services/sampleWorkspace';
+import { computeExtensionProblems } from '@/services/extensionRuntime';
 import { TerminalInstance } from '@/components/terminal/TerminalInstance';
 import { BottomTab, TerminalProfile } from '@/types/ide';
 
@@ -37,6 +37,14 @@ export const BottomPanel: React.FC = () => {
   const defaultTerminalProfile = useWorkbenchStore(
     (s) => s.defaultTerminalProfile
   );
+  const terminalInitInFlight = useWorkbenchStore(
+    (s) => s.terminalInitInFlight
+  );
+  const openTabs = useWorkbenchStore((s) => s.openTabs);
+  const fileContents = useWorkbenchStore((s) => s.fileContents);
+  const isRealWorkspace = useWorkbenchStore((s) => s.isRealWorkspace);
+  const extensionManifests = useWorkbenchStore((s) => s.extensionManifests);
+  const outputLogs = useWorkbenchStore((s) => s.outputLogs);
 
   const setActiveBottomTab = useWorkbenchStore((s) => s.setActiveBottomTab);
   const setBottomPanelHeight = useWorkbenchStore((s) => s.setBottomPanelHeight);
@@ -54,22 +62,38 @@ export const BottomPanel: React.FC = () => {
     (s) => s.setDefaultTerminalProfile
   );
   const clearActiveTerminal = useWorkbenchStore((s) => s.clearActiveTerminal);
-  const openFile = useWorkbenchStore((s) => s.openFile);
+  const openFileAtLocation = useWorkbenchStore((s) => s.openFileAtLocation);
 
-  // Auto-spawn Terminal 1 when Terminal tab is opened with no active sessions
+  const problems = useMemo(
+    () =>
+      computeExtensionProblems(
+        extensionManifests,
+        openTabs,
+        fileContents,
+        isRealWorkspace
+      ),
+    [extensionManifests, openTabs, fileContents, isRealWorkspace]
+  );
+
+  // Guard initial auto-spawn against React.StrictMode double effect invocation
+  const autoSpawnedRef = useRef(false);
   useEffect(() => {
     if (
       bottomPanelOpen &&
       activeBottomTab === 'terminal' &&
       terminalSessions.length === 0 &&
+      !terminalInitInFlight &&
+      !autoSpawnedRef.current &&
       window.devforge?.terminal
     ) {
+      autoSpawnedRef.current = true;
       void createTerminalSession(defaultTerminalProfile);
     }
   }, [
     bottomPanelOpen,
     activeBottomTab,
     terminalSessions.length,
+    terminalInitInFlight,
     defaultTerminalProfile,
     createTerminalSession,
   ]);
@@ -143,7 +167,7 @@ export const BottomPanel: React.FC = () => {
                 )}
                 {tab.id === 'problems' && (
                   <span className="px-1.5 rounded-full text-[10px] bg-elevated text-text-secondary">
-                    {SAMPLE_PROBLEMS.length}
+                    {problems.length}
                   </span>
                 )}
               </button>
@@ -361,48 +385,66 @@ export const BottomPanel: React.FC = () => {
 
         {activeBottomTab === 'problems' && (
           <div className="flex-1 h-full overflow-y-auto p-2 space-y-1">
-            {SAMPLE_PROBLEMS.map((prob) => (
-              <button
-                key={prob.id}
-                type="button"
-                onClick={() =>
-                  void openFile(
-                    prob.file.includes('router')
-                      ? 'file-router'
-                      : 'file-project-service'
-                  )
-                }
-                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded hover:bg-hover text-left text-xs transition-colors"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  {prob.severity === 'warning' ? (
-                    <AlertTriangle className="w-3.5 h-3.5 text-status-warning shrink-0" />
-                  ) : (
-                    <Info className="w-3.5 h-3.5 text-accent-primary shrink-0" />
-                  )}
-                  <span className="text-text-primary truncate">
-                    {prob.message}
+            {problems.length === 0 ? (
+              <p className="p-4 text-center text-xs text-text-muted">
+                No problems detected in open files.
+              </p>
+            ) : (
+              problems.map((prob) => (
+                <button
+                  key={prob.id}
+                  type="button"
+                  onClick={() =>
+                    void openFileAtLocation(prob.file, prob.line, prob.column)
+                  }
+                  className="w-full flex items-center justify-between px-2.5 py-1.5 rounded hover:bg-hover text-left text-xs transition-colors"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {prob.severity === 'warning' || prob.severity === 'error' ? (
+                      <AlertTriangle
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          prob.severity === 'error'
+                            ? 'text-status-error'
+                            : 'text-status-warning'
+                        }`}
+                      />
+                    ) : (
+                      <Info className="w-3.5 h-3.5 text-accent-primary shrink-0" />
+                    )}
+                    <span className="text-text-primary truncate">
+                      {prob.message}
+                    </span>
+                    <span className="text-[11px] text-text-muted font-mono">
+                      [{prob.source || prob.code}]
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-text-secondary font-mono shrink-0 ml-4">
+                    {prob.file}:{prob.line}:{prob.column}
                   </span>
-                  <span className="text-[11px] text-text-muted font-mono">
-                    [{prob.code}]
-                  </span>
-                </div>
-                <span className="text-[11px] text-text-secondary font-mono shrink-0 ml-4">
-                  {prob.file}:{prob.line}:{prob.column}
-                </span>
-              </button>
-            ))}
+                </button>
+              ))
+            )}
           </div>
         )}
 
         {activeBottomTab === 'output' && (
           <div className="flex-1 h-full overflow-y-auto p-3 font-mono text-xs text-text-secondary space-y-1">
-            <p>[15:30:01] [DevX tool Workbench] Initialized Electron renderer</p>
-            <p>[15:30:01] [Monaco] Loaded TypeScript language service</p>
-            <p>[18:05:00] [Terminal] node-pty ConPTY backend ready (PowerShell, CMD)</p>
-            <p className="text-status-success">
-              [18:05:00] [Status] Phase 3 Integrated Terminal ready.
-            </p>
+            {outputLogs.map((entry) => (
+              <p
+                key={entry.id}
+                className={
+                  entry.level === 'success'
+                    ? 'text-status-success'
+                    : entry.level === 'warning'
+                      ? 'text-status-warning'
+                      : entry.level === 'error'
+                        ? 'text-status-error'
+                        : 'text-text-secondary'
+                }
+              >
+                [{entry.timestamp}] [{entry.source}] {entry.message}
+              </p>
+            ))}
           </div>
         )}
 

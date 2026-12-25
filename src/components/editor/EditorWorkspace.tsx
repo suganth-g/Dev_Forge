@@ -7,6 +7,8 @@ import {
   FileCode2,
   Map,
   Save,
+  Star,
+  Wand2,
   WrapText,
   X,
 } from 'lucide-react';
@@ -14,10 +16,7 @@ import { useWorkbenchStore } from '@/stores/useWorkbenchStore';
 import { WelcomePage } from '@/components/common/WelcomePage';
 import { getRelativeDisplayPath } from '@/services/languageSupport';
 import { EditorTab } from '@/types/ide';
-
-// Use locally bundled monaco-editor so Electron works completely offline
 loader.config({ monaco });
-
 function registerDevForgeThemes(monacoInstance: typeof monaco): void {
   monacoInstance.editor.defineTheme('devforge-dark', {
     base: 'vs-dark',
@@ -30,7 +29,7 @@ function registerDevForgeThemes(monacoInstance: typeof monaco): void {
       { token: 'type', foreground: '38BDF8' },
     ],
     colors: {
-      'editor.background': '#0D1117',
+      'editor.background': '#0066ffff',
       'editor.foreground': '#E6EDF3',
       'editorLineNumber.foreground': '#484F58',
       'editorLineNumber.activeForeground': '#E6EDF3',
@@ -42,7 +41,6 @@ function registerDevForgeThemes(monacoInstance: typeof monaco): void {
       'editorWidget.border': '#30363D',
     },
   });
-
   monacoInstance.editor.defineTheme('devforge-midnight', {
     base: 'vs-dark',
     inherit: true,
@@ -179,8 +177,22 @@ export const EditorWorkspace: React.FC = () => {
   const editorWordWrap = useWorkbenchStore((s) => s.editorWordWrap);
   const updatePreference = useWorkbenchStore((s) => s.updatePreference);
   const showWelcomePage = useWorkbenchStore((s) => s.showWelcomePage);
+  const formatActiveDocument = useWorkbenchStore(
+    (s) => s.formatActiveDocument
+  );
+  const toggleFavoriteFile = useWorkbenchStore((s) => s.toggleFavoriteFile);
+  const workspaceProfiles = useWorkbenchStore((s) => s.workspaceProfiles);
+  const activeWorkspaceProfileId = useWorkbenchStore(
+    (s) => s.activeWorkspaceProfileId
+  );
 
+  const activeProfile = workspaceProfiles.find(
+    (w) => w.id === activeWorkspaceProfileId
+  );
   const activeTab = openTabs.find((t) => t.id === activeTabId) ?? null;
+  const isActiveFileFavorite = activeTab
+    ? Boolean(activeProfile?.favoriteFiles.includes(activeTab.path))
+    : false;
   const splitTab = openTabs.find((t) => t.id === splitTabId) ?? activeTab;
 
   // Auto-save with configurable delay when editing in a real workspace
@@ -249,6 +261,32 @@ export const EditorWorkspace: React.FC = () => {
 
         {/* Editor Toolbar */}
         <div className="flex items-center gap-1 px-2 shrink-0 border-l border-border-subtle h-full">
+          <button
+            type="button"
+            onClick={() => void toggleFavoriteFile(activeTab.path)}
+            title={
+              isActiveFileFavorite
+                ? 'Remove from Workspace Favorites'
+                : 'Pin to Workspace Favorites'
+            }
+            className="p-1.5 rounded text-text-secondary hover:text-status-warning hover:bg-hover transition-colors"
+          >
+            <Star
+              className={`w-3.5 h-3.5 ${
+                isActiveFileFavorite
+                  ? 'text-status-warning fill-status-warning'
+                  : ''
+              }`}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => formatActiveDocument()}
+            title="Format Document (Alt+Shift+F)"
+            className="p-1.5 rounded text-text-secondary hover:text-accent-secondary hover:bg-hover transition-colors"
+          >
+            <Wand2 className="w-3.5 h-3.5" />
+          </button>
           <button
             type="button"
             onClick={() => void saveFile(activeTab.id)}

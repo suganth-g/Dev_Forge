@@ -1,13 +1,16 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Code2,
   Keyboard,
   Palette,
+  RotateCcw,
   Settings,
+  ShieldCheck,
   Sliders,
   Terminal,
 } from 'lucide-react';
 import { useWorkbenchStore } from '@/stores/useWorkbenchStore';
+import { formatKeyEventShortcut } from '@/services/shortcutsConfig';
 import { SettingsSection, ThemeMode } from '@/types/ide';
 
 const SECTIONS: Array<{
@@ -20,26 +23,7 @@ const SECTIONS: Array<{
   { id: 'terminal', label: 'Terminal Settings', icon: Terminal },
   { id: 'shortcuts', label: 'Keyboard Shortcuts', icon: Keyboard },
   { id: 'preferences', label: 'App Preferences', icon: Sliders },
-];
-
-const SHORTCUTS = [
-  { action: 'Save Active File', keys: 'Ctrl + S' },
-  { action: 'Save File As', keys: 'Ctrl + Shift + S' },
-  { action: 'Close Current Editor Tab', keys: 'Ctrl + W' },
-  { action: 'Quick Open File', keys: 'Ctrl + P' },
-  { action: 'New File in Explorer', keys: 'Ctrl + Shift + N' },
-  { action: 'Find in Current File', keys: 'Ctrl + F' },
-  { action: 'Open Command Palette', keys: 'Ctrl + K' },
-  { action: 'Toggle Left Sidebar', keys: 'Ctrl + B' },
-  { action: 'Toggle Bottom Panel', keys: 'Ctrl + J' },
-  { action: 'Toggle Integrated Terminal', keys: 'Ctrl + `' },
-  { action: 'New Terminal Session', keys: 'Ctrl + Shift + `' },
-  { action: 'Split Terminal', keys: 'Ctrl + Shift + 5' },
-  { action: 'Clear Terminal', keys: 'Ctrl + L' },
-  { action: 'Copy Terminal Selection', keys: 'Ctrl + Shift + C' },
-  { action: 'Paste into Terminal', keys: 'Ctrl + Shift + V' },
-  { action: 'Open Source Control', keys: 'Ctrl + Shift + G' },
-  { action: 'Commit Staged Changes', keys: 'Ctrl + Enter' },
+  { id: 'security', label: 'Security & Env Vars', icon: ShieldCheck },
 ];
 
 export const SettingsView: React.FC = () => {
@@ -56,10 +40,45 @@ export const SettingsView: React.FC = () => {
   const terminalCursorStyle = useWorkbenchStore((s) => s.terminalCursorStyle);
   const autoSave = useWorkbenchStore((s) => s.autoSave);
   const autoSaveDelayMs = useWorkbenchStore((s) => s.autoSaveDelayMs);
+  const formatOnSave = useWorkbenchStore((s) => s.formatOnSave);
   const telemetryEnabled = useWorkbenchStore((s) => s.telemetryEnabled);
   const updatePreference = useWorkbenchStore((s) => s.updatePreference);
 
-  const themes: Array<{ id: ThemeMode; name: string; desc: string; swatch: string }> = [
+  const keyboardShortcuts = useWorkbenchStore((s) => s.keyboardShortcuts);
+  const updateShortcutBinding = useWorkbenchStore(
+    (s) => s.updateShortcutBinding
+  );
+  const resetShortcutBindings = useWorkbenchStore(
+    (s) => s.resetShortcutBindings
+  );
+  const securityStatus = useWorkbenchStore((s) => s.securityStatus);
+
+  const [editingShortcutId, setEditingShortcutId] = useState<string | null>(
+    null
+  );
+  const [envStatusList, setEnvStatusList] = useState<
+    Array<{ name: string; isSet: boolean }>
+  >([]);
+
+  useEffect(() => {
+    if (settingsSection === 'security' && window.devforge?.integrations) {
+      void window.devforge.integrations
+        .checkEnv([
+          'GITHUB_TOKEN',
+          'GITLAB_TOKEN',
+          'BITBUCKET_TOKEN',
+          'DEVFORGE_API_KEY',
+        ])
+        .then(setEnvStatusList);
+    }
+  }, [settingsSection]);
+
+  const themes: Array<{
+    id: ThemeMode;
+    name: string;
+    desc: string;
+    swatch: string;
+  }> = [
     {
       id: 'dark',
       name: 'DevX tool Dark',
@@ -255,7 +274,7 @@ export const SettingsView: React.FC = () => {
           {settingsSection === 'terminal' && (
             <div className="space-y-4">
               <h3 className="text-sm font-semibold text-text-primary">
-                Terminal Preview Settings
+                Terminal Settings
               </h3>
 
               <div className="flex items-center justify-between p-3 rounded border border-border-subtle bg-panel">
@@ -264,7 +283,7 @@ export const SettingsView: React.FC = () => {
                     Terminal Font Size
                   </p>
                   <p className="text-[11px] text-text-secondary">
-                    Applies to the xterm.js preview instance.
+                    Applies to xterm.js sessions.
                   </p>
                 </div>
                 <select
@@ -311,21 +330,77 @@ export const SettingsView: React.FC = () => {
 
           {settingsSection === 'shortcuts' && (
             <div className="space-y-4">
-              <h3 className="text-sm font-semibold text-text-primary">
-                Keyboard Shortcuts
-              </h3>
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-semibold text-text-primary">
+                    Customizable Keyboard Shortcuts
+                  </h3>
+                  <p className="text-xs text-text-secondary mt-0.5">
+                    Click a shortcut badge and press a new key combination to
+                    rebind.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={resetShortcutBindings}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs border border-border-subtle bg-panel hover:bg-hover text-text-secondary hover:text-text-primary"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset Defaults</span>
+                </button>
+              </div>
+
               <div className="rounded border border-border-subtle divide-y divide-border-subtle bg-panel">
-                {SHORTCUTS.map((s) => (
-                  <div
-                    key={s.action}
-                    className="flex items-center justify-between px-3.5 py-2.5 text-xs"
-                  >
-                    <span className="text-text-primary">{s.action}</span>
-                    <kbd className="px-2 py-0.5 rounded border border-border-subtle bg-app font-mono text-[11px] text-text-secondary">
-                      {s.keys}
-                    </kbd>
-                  </div>
-                ))}
+                {keyboardShortcuts.map((s) => {
+                  const isEditing = editingShortcutId === s.id;
+                  return (
+                    <div
+                      key={s.id}
+                      className="flex items-center justify-between px-3.5 py-2.5 text-xs gap-3"
+                    >
+                      <div>
+                        <span className="text-text-primary font-medium">
+                          {s.label}
+                        </span>
+                        <span className="ml-2 text-[10px] text-text-muted uppercase">
+                          {s.category}
+                        </span>
+                      </div>
+                      {isEditing ? (
+                        <input
+                          autoFocus
+                          readOnly
+                          data-shortcut-recorder="true"
+                          value="Press key combo..."
+                          onBlur={() => setEditingShortcutId(null)}
+                          onKeyDown={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (e.key === 'Escape') {
+                              setEditingShortcutId(null);
+                              return;
+                            }
+                            const formatted = formatKeyEventShortcut(e.nativeEvent);
+                            if (formatted) {
+                              updateShortcutBinding(s.id, formatted);
+                              setEditingShortcutId(null);
+                            }
+                          }}
+                          className="w-36 px-2 py-0.5 rounded border border-accent-primary bg-app font-mono text-[11px] text-accent-primary text-center focus:outline-none"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setEditingShortcutId(s.id)}
+                          title="Click to rebind shortcut"
+                          className="px-2 py-0.5 rounded border border-border-subtle bg-app hover:border-accent-primary font-mono text-[11px] text-text-secondary hover:text-text-primary"
+                        >
+                          {s.keys}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -368,7 +443,10 @@ export const SettingsView: React.FC = () => {
                   <select
                     value={autoSaveDelayMs}
                     onChange={(e) =>
-                      updatePreference('autoSaveDelayMs', Number(e.target.value))
+                      updatePreference(
+                        'autoSaveDelayMs',
+                        Number(e.target.value)
+                      )
                     }
                     className="px-2.5 py-1 rounded border border-border-subtle bg-app text-xs text-text-primary"
                   >
@@ -379,6 +457,26 @@ export const SettingsView: React.FC = () => {
                   </select>
                 </div>
               )}
+
+              <label className="flex items-center justify-between p-3 rounded border border-border-subtle bg-panel cursor-pointer">
+                <div>
+                  <p className="text-xs font-medium text-text-primary">
+                    Format on Save (Prettier Formatter)
+                  </p>
+                  <p className="text-[11px] text-text-secondary">
+                    Format active document automatically before saving when
+                    Prettier is enabled.
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={formatOnSave}
+                  onChange={(e) =>
+                    updatePreference('formatOnSave', e.target.checked)
+                  }
+                  className="accent-accent-primary"
+                />
+              </label>
 
               <label className="flex items-center justify-between p-3 rounded border border-border-subtle bg-panel cursor-pointer">
                 <div>
@@ -398,6 +496,61 @@ export const SettingsView: React.FC = () => {
                   className="accent-accent-primary"
                 />
               </label>
+            </div>
+          )}
+
+          {settingsSection === 'security' && (
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-sm font-semibold text-text-primary">
+                  Security &amp; Environment Variables
+                </h3>
+                <p className="text-xs text-text-secondary mt-0.5">
+                  Tokens are resolved exclusively in Electron&apos;s Main
+                  process and never exposed to frontend code.
+                </p>
+              </div>
+
+              <div className="p-4 rounded border border-border-subtle bg-panel space-y-2 text-xs">
+                <p className="font-semibold text-text-primary">
+                  Encrypted Credential Backend
+                </p>
+                <p className="text-text-secondary">
+                  Electron safeStorage encryption:{' '}
+                  <span className="font-mono text-status-success">
+                    {securityStatus?.encryptionAvailable
+                      ? 'Available (OS Keychain / DPAPI)'
+                      : 'Unavailable'}
+                  </span>
+                </p>
+                {securityStatus?.dataDirectory && (
+                  <p className="text-[11px] font-mono text-text-muted break-all">
+                    Data directory: {securityStatus.dataDirectory}
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded border border-border-subtle divide-y divide-border-subtle bg-panel">
+                {envStatusList.map((env) => (
+                  <div
+                    key={env.name}
+                    className="flex items-center justify-between px-3.5 py-2.5 text-xs"
+                  >
+                    <span className="font-mono text-text-primary">
+                      {env.name}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-mono ${
+                        env.isSet
+                          ? 'bg-status-success/15 text-status-success'
+                          : 'bg-app text-text-muted'
+                      }`}
+                    >
+                      {env.isSet ? 'CONFIGURED' : 'NOT SET'}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>

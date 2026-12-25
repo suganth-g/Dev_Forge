@@ -1,9 +1,158 @@
+import type {
+  ActivityCategory,
+  ActivityEvent,
+  ApiEndpointAuthType,
+  ApiEndpointRecord,
+  ApiEnvironmentConfig,
+  ApiExecutionRequest,
+  ApiExecutionResponse,
+  DeveloperNotification,
+  ExtensionCategory,
+  ExtensionManifest,
+  ExtensionPermission,
+  ExtensionVersionEntry,
+  HttpMethod,
+  IntegrationAccountSummary,
+  IntegrationAuthMode,
+  IntegrationConfig,
+  IntegrationConnectPayload,
+  IntegrationProviderId,
+  IntegrationRepoSummary,
+  IntegrationRecord,
+  IntegrationStatus,
+  KeyboardShortcutBinding,
+  KeyValuePair,
+  LocalWebhookListenerStatus,
+  RecentFileEntry,
+  VsCodeIntegrationInfo,
+  WebhookConfigRecord,
+  WebhookCreatePayload,
+  WebhookDeliveryLog,
+  WebhookEventType,
+  WorkspaceBackupConfig,
+  WorkspaceBackupRecord,
+  WorkspaceProfile,
+  WorkspaceProjectSettings,
+  WorkspaceSearchMatch,
+  WorkspaceSearchOptions,
+} from '../../electron/phase5Types';
+
+export type {
+  ActivityCategory,
+  ActivityEvent,
+  ApiEndpointAuthType,
+  ApiEndpointRecord,
+  ApiEnvironmentConfig,
+  ApiExecutionRequest,
+  ApiExecutionResponse,
+  DeveloperNotification,
+  ExtensionCategory,
+  ExtensionManifest,
+  ExtensionPermission,
+  ExtensionVersionEntry,
+  HttpMethod,
+  IntegrationAccountSummary,
+  IntegrationAuthMode,
+  IntegrationConfig,
+  IntegrationConnectPayload,
+  IntegrationProviderId,
+  IntegrationRepoSummary,
+  IntegrationRecord,
+  IntegrationStatus,
+  KeyboardShortcutBinding,
+  KeyValuePair,
+  LocalWebhookListenerStatus,
+  RecentFileEntry,
+  VsCodeIntegrationInfo,
+  WebhookConfigRecord,
+  WebhookCreatePayload,
+  WebhookDeliveryLog,
+  WebhookEventType,
+  WorkspaceBackupConfig,
+  WorkspaceBackupRecord,
+  WorkspaceProfile,
+  WorkspaceProjectSettings,
+  WorkspaceSearchMatch,
+  WorkspaceSearchOptions,
+};
+
+import type {
+  ScheduleFrequency,
+  ScheduleHistoryEntry,
+  WorkflowActionKind,
+  WorkflowConditionOperator,
+  WorkflowDefinition,
+  WorkflowEdge,
+  WorkflowEdgeCondition,
+  WorkflowExecutionConfig,
+  WorkflowFileOperation,
+  WorkflowGitOperation,
+  WorkflowLogEntry,
+  WorkflowNode,
+  WorkflowNodeConfig,
+  WorkflowNodeExecutionDetail,
+  WorkflowNodeRunStatus,
+  WorkflowNodeType,
+  WorkflowNotificationEvent,
+  WorkflowQueueSnapshot,
+  WorkflowRetryPolicy,
+  WorkflowRunRecord,
+  WorkflowRunStatus,
+  WorkflowSchedule,
+  WorkflowScriptMode,
+  WorkflowStats,
+  WorkflowStatus,
+  WorkflowTemplate,
+  WorkflowTriggerConfig,
+  WorkflowTriggerType,
+  WorkflowValidationIssue,
+  WorkflowValidationResult,
+} from '../../electron/phase6Types';
+
+export type {
+  ScheduleFrequency,
+  ScheduleHistoryEntry,
+  WorkflowActionKind,
+  WorkflowConditionOperator,
+  WorkflowDefinition,
+  WorkflowEdge,
+  WorkflowEdgeCondition,
+  WorkflowExecutionConfig,
+  WorkflowFileOperation,
+  WorkflowGitOperation,
+  WorkflowLogEntry,
+  WorkflowNode,
+  WorkflowNodeConfig,
+  WorkflowNodeExecutionDetail,
+  WorkflowNodeRunStatus,
+  WorkflowNodeType,
+  WorkflowNotificationEvent,
+  WorkflowQueueSnapshot,
+  WorkflowRetryPolicy,
+  WorkflowRunRecord,
+  WorkflowRunStatus,
+  WorkflowSchedule,
+  WorkflowScriptMode,
+  WorkflowStats,
+  WorkflowStatus,
+  WorkflowTemplate,
+  WorkflowTriggerConfig,
+  WorkflowTriggerType,
+  WorkflowValidationIssue,
+  WorkflowValidationResult,
+};
+
 export type NavModule =
   | 'explorer'
   | 'search'
   | 'git'
   | 'api'
   | 'extensions'
+  | 'marketplace'
+  | 'integrations'
+  | 'workspaces'
+  | 'timeline'
+  | 'automation'
   | 'settings';
 
 export type ThemeMode = 'dark' | 'midnight' | 'light';
@@ -27,11 +176,17 @@ export type SettingsSection =
   | 'editor'
   | 'terminal'
   | 'shortcuts'
-  | 'preferences';
-
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  | 'preferences'
+  | 'security';
 
 export type ApiRequestTab = 'params' | 'headers' | 'body' | 'auth';
+
+export type ApiStudioSection =
+  | 'runner'
+  | 'registry'
+  | 'environments'
+  | 'webhooks'
+  | 'docs';
 
 export interface FileNode {
   id: string;
@@ -106,13 +261,6 @@ export interface ActiveDiffView {
   language: string;
 }
 
-export interface KeyValuePair {
-  id: string;
-  key: string;
-  value: string;
-  enabled: boolean;
-}
-
 export interface ExtensionItem {
   id: string;
   name: string;
@@ -133,6 +281,7 @@ export interface ProblemItem {
   line: number;
   column: number;
   code: string;
+  source?: string;
 }
 
 export interface NotificationToast {

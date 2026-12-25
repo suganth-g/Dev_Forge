@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { TitleBar } from '@/components/layout/TitleBar';
 import { ActivityBar } from '@/components/layout/ActivityBar';
 import { LeftSidebar } from '@/components/layout/LeftSidebar';
@@ -8,14 +8,33 @@ import { EditorWorkspace } from '@/components/editor/EditorWorkspace';
 import { BottomPanel } from '@/components/terminal/BottomPanel';
 import { ApiStudioView } from '@/components/api/ApiStudioView';
 import { SettingsView } from '@/components/settings/SettingsView';
+import { IntegrationCenterView } from '@/components/integrations/IntegrationCenterView';
+import { ExtensionMarketplaceView } from '@/components/extensions/ExtensionMarketplaceView';
+import { WorkspacesView } from '@/components/workspaces/WorkspacesView';
+import { ActivityTimelineView } from '@/components/workspaces/ActivityTimelineView';
+import { AutomationView } from '@/components/automation/AutomationView';
 import { GitDiffView } from '@/components/git/GitDiffView';
 import { GitGraphView } from '@/components/git/GitGraphView';
 import { LoginPage } from '@/components/auth/LoginPage';
 import { PreLoginWelcomePage } from '@/components/auth/PreLoginWelcomePage';
 import { CommandPalette } from '@/components/common/CommandPalette';
+import { QuickProjectSwitcherModal } from '@/components/common/QuickProjectSwitcherModal';
+import { NotificationCenterDrawer } from '@/components/common/NotificationCenterDrawer';
 import { ConfirmDialogs } from '@/components/common/ConfirmDialogs';
 import { ToastContainer } from '@/components/common/ToastContainer';
+import { matchesShortcut } from '@/services/shortcutsConfig';
 import { useWorkbenchStore } from '@/stores/useWorkbenchStore';
+import { NavModule } from '@/types/ide';
+
+const FULL_VIEW_MODULES: NavModule[] = [
+  'api',
+  'settings',
+  'integrations',
+  'marketplace',
+  'workspaces',
+  'timeline',
+  'automation',
+];
 
 export const App: React.FC = () => {
   const hasSeenIntro = useWorkbenchStore((s) => s.hasSeenIntro);
@@ -25,124 +44,125 @@ export const App: React.FC = () => {
   const gitGraphOpen = useWorkbenchStore((s) => s.gitGraphOpen);
   const isTerminalMaximized = useWorkbenchStore((s) => s.isTerminalMaximized);
   const bottomPanelOpen = useWorkbenchStore((s) => s.bottomPanelOpen);
-  const toggleSidebar = useWorkbenchStore((s) => s.toggleSidebar);
-  const toggleBottomPanel = useWorkbenchStore((s) => s.toggleBottomPanel);
-  const setActiveBottomTab = useWorkbenchStore((s) => s.setActiveBottomTab);
-  const createTerminalSession = useWorkbenchStore(
-    (s) => s.createTerminalSession
-  );
-  const toggleTerminalSplit = useWorkbenchStore((s) => s.toggleTerminalSplit);
-  const clearActiveTerminal = useWorkbenchStore((s) => s.clearActiveTerminal);
-  const setActiveModule = useWorkbenchStore((s) => s.setActiveModule);
-  const setSidebarOpen = useWorkbenchStore((s) => s.setSidebarOpen);
-  const commitStagedChanges = useWorkbenchStore((s) => s.commitStagedChanges);
-  const setCommandPaletteOpen = useWorkbenchStore(
-    (s) => s.setCommandPaletteOpen
-  );
-  const saveActiveFile = useWorkbenchStore((s) => s.saveActiveFile);
-  const saveFileAs = useWorkbenchStore((s) => s.saveFileAs);
-  const requestCloseTab = useWorkbenchStore((s) => s.requestCloseTab);
-  const triggerNewFileInExplorer = useWorkbenchStore(
-    (s) => s.triggerNewFileInExplorer
-  );
   const restoreLastWorkspace = useWorkbenchStore((s) => s.restoreLastWorkspace);
+  const initializePhase5 = useWorkbenchStore((s) => s.initializePhase5);
+
+  const bootInitializedRef = useRef(false);
 
   useEffect(() => {
-    void restoreLastWorkspace();
-  }, [restoreLastWorkspace]);
+    if (bootInitializedRef.current) return;
+    bootInitializedRef.current = true;
+    void restoreLastWorkspace().then(() => initializePhase5());
+  }, [restoreLastWorkspace, initializePhase5]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const mod = e.ctrlKey || e.metaKey;
-      if (!mod) return;
+      const target = e.target;
+      if (
+        target instanceof Element &&
+        target.closest('[data-shortcut-recorder="true"]')
+      ) {
+        return;
+      }
 
-      const key = e.key.toLowerCase();
+      const state = useWorkbenchStore.getState();
+      const binding = (id: string, fallback: string) =>
+        state.keyboardShortcuts.find((b) => b.id === id)?.keys ?? fallback;
 
-      if (key === 's' && e.shiftKey) {
+      if (matchesShortcut(e, binding('save-file-as', 'Ctrl+Shift+S'))) {
         e.preventDefault();
-        const tabId = useWorkbenchStore.getState().activeTabId;
-        if (tabId) void saveFileAs(tabId);
-      } else if (key === 's') {
+        if (state.activeTabId) void state.saveFileAs(state.activeTabId);
+      } else if (matchesShortcut(e, binding('save-file', 'Ctrl+S'))) {
         e.preventDefault();
-        void saveActiveFile();
-      } else if (key === 'w') {
+        void state.saveActiveFile();
+      } else if (matchesShortcut(e, binding('close-tab', 'Ctrl+W'))) {
         e.preventDefault();
-        const tabId = useWorkbenchStore.getState().activeTabId;
-        if (tabId) requestCloseTab(tabId);
-      } else if (key === 'p' && !e.shiftKey) {
+        if (state.activeTabId) state.requestCloseTab(state.activeTabId);
+      } else if (matchesShortcut(e, binding('format-document', 'Alt+Shift+F'))) {
         e.preventDefault();
-        setCommandPaletteOpen(true, true);
-      } else if (key === 'p' && e.shiftKey) {
+        state.formatActiveDocument();
+      } else if (matchesShortcut(e, binding('project-switcher', 'Ctrl+Alt+P'))) {
         e.preventDefault();
-        setCommandPaletteOpen(true, false);
-      } else if (key === 'k') {
+        state.setProjectSwitcherOpen(!state.projectSwitcherOpen);
+      } else if (matchesShortcut(e, binding('quick-open', 'Ctrl+P'))) {
         e.preventDefault();
-        setCommandPaletteOpen(true, false);
-      } else if (key === 'n' && e.shiftKey) {
+        state.setCommandPaletteOpen(true, true);
+      } else if (
+        matchesShortcut(e, binding('command-palette', 'Ctrl+K')) ||
+        matchesShortcut(e, 'Ctrl+Shift+P')
+      ) {
         e.preventDefault();
-        triggerNewFileInExplorer();
-      } else if (key === 'b') {
+        state.setCommandPaletteOpen(true, false);
+      } else if (matchesShortcut(e, binding('new-file', 'Ctrl+Shift+N'))) {
         e.preventDefault();
-        toggleSidebar();
-      } else if (key === 'j') {
+        state.triggerNewFileInExplorer();
+      } else if (matchesShortcut(e, binding('open-search', 'Ctrl+Shift+F'))) {
         e.preventDefault();
-        toggleBottomPanel();
-      } else if (e.code === 'Backquote' && e.shiftKey) {
+        state.triggerAdvancedSearch();
+      } else if (matchesShortcut(e, binding('open-integrations', 'Ctrl+Shift+I'))) {
         e.preventDefault();
-        void createTerminalSession();
-      } else if (e.code === 'Backquote' && !e.shiftKey) {
+        state.setActiveModule('integrations');
+      } else if (matchesShortcut(e, binding('open-marketplace', 'Ctrl+Shift+M'))) {
         e.preventDefault();
-        const state = useWorkbenchStore.getState();
+        state.setActiveModule('marketplace');
+      } else if (matchesShortcut(e, binding('open-api-studio', 'Ctrl+Shift+A'))) {
+        e.preventDefault();
+        state.setActiveModule('api');
+      } else if (matchesShortcut(e, binding('open-automation', 'Ctrl+Alt+A'))) {
+        e.preventDefault();
+        state.setActiveModule('automation');
+      } else if (matchesShortcut(e, binding('open-timeline', 'Ctrl+Alt+T'))) {
+        e.preventDefault();
+        state.setActiveModule('timeline');
+      } else if (
+        matchesShortcut(e, binding('toggle-notifications', 'Ctrl+Alt+N'))
+      ) {
+        e.preventDefault();
+        state.setNotificationCenterOpen(!state.notificationCenterOpen);
+      } else if (matchesShortcut(e, binding('toggle-sidebar', 'Ctrl+B'))) {
+        e.preventDefault();
+        state.toggleSidebar();
+      } else if (matchesShortcut(e, binding('toggle-bottom', 'Ctrl+J'))) {
+        e.preventDefault();
+        state.toggleBottomPanel();
+      } else if (matchesShortcut(e, binding('new-terminal', 'Ctrl+Shift+`'))) {
+        e.preventDefault();
+        void state.createTerminalSession();
+      } else if (matchesShortcut(e, binding('toggle-terminal', 'Ctrl+`'))) {
+        e.preventDefault();
         if (state.bottomPanelOpen && state.activeBottomTab === 'terminal') {
-          toggleBottomPanel();
+          state.toggleBottomPanel();
         } else {
-          setActiveBottomTab('terminal');
+          state.setActiveBottomTab('terminal');
         }
-      } else if (e.code === 'Digit5' && e.shiftKey) {
+      } else if (matchesShortcut(e, binding('split-terminal', 'Ctrl+Shift+5'))) {
         e.preventDefault();
-        void toggleTerminalSplit();
-      } else if (key === 'l' && !e.shiftKey) {
-        const state = useWorkbenchStore.getState();
+        void state.toggleTerminalSplit();
+      } else if (matchesShortcut(e, binding('clear-terminal', 'Ctrl+L'))) {
         if (state.bottomPanelOpen && state.activeBottomTab === 'terminal') {
           e.preventDefault();
-          clearActiveTerminal();
+          state.clearActiveTerminal();
         }
-      } else if (key === 'g' && e.shiftKey) {
+      } else if (matchesShortcut(e, binding('open-git', 'Ctrl+Shift+G'))) {
         e.preventDefault();
-        setActiveModule('git');
-        setSidebarOpen(true);
-      } else if (e.key === 'Enter' && !e.shiftKey) {
-        const state = useWorkbenchStore.getState();
+        state.setActiveModule('git');
+        state.setSidebarOpen(true);
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.shiftKey) {
         if (state.activeModule === 'git' && state.isGitRepo) {
           e.preventDefault();
-          void commitStagedChanges();
+          void state.commitStagedChanges();
         }
-      } else if (e.key === ',') {
+      } else if (matchesShortcut(e, binding('open-settings', 'Ctrl+,'))) {
         e.preventDefault();
-        setActiveModule('settings');
+        state.setActiveModule('settings');
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    toggleSidebar,
-    toggleBottomPanel,
-    setActiveModule,
-    setCommandPaletteOpen,
-    saveActiveFile,
-    saveFileAs,
-    requestCloseTab,
-    triggerNewFileInExplorer,
-    setActiveBottomTab,
-    createTerminalSession,
-    toggleTerminalSplit,
-    clearActiveTerminal,
-    setSidebarOpen,
-    commitStagedChanges,
-  ]);
+  }, []);
 
-  const showFullView = activeModule === 'api' || activeModule === 'settings';
+  const showFullView = FULL_VIEW_MODULES.includes(activeModule);
   const hideEditorForMaxTerminal = isTerminalMaximized && bottomPanelOpen;
 
   if (!hasSeenIntro) {
@@ -163,6 +183,27 @@ export const App: React.FC = () => {
     );
   }
 
+  const renderFullView = () => {
+    switch (activeModule) {
+      case 'api':
+        return <ApiStudioView />;
+      case 'integrations':
+        return <IntegrationCenterView />;
+      case 'marketplace':
+        return <ExtensionMarketplaceView />;
+      case 'workspaces':
+        return <WorkspacesView />;
+      case 'timeline':
+        return <ActivityTimelineView />;
+      case 'automation':
+        return <AutomationView />;
+      case 'settings':
+        return <SettingsView />;
+      default:
+        return null;
+    }
+  };
+
   return (
     <div className="h-screen w-screen flex flex-col bg-app text-text-primary overflow-hidden">
       <TitleBar />
@@ -174,11 +215,7 @@ export const App: React.FC = () => {
         {/* Center Workbench */}
         <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
           {showFullView ? (
-            activeModule === 'api' ? (
-              <ApiStudioView />
-            ) : (
-              <SettingsView />
-            )
+            renderFullView()
           ) : (
             <>
               {!hideEditorForMaxTerminal &&
@@ -199,6 +236,8 @@ export const App: React.FC = () => {
 
       <StatusBar />
       <CommandPalette />
+      <QuickProjectSwitcherModal />
+      <NotificationCenterDrawer />
       <ConfirmDialogs />
       <ToastContainer />
     </div>

@@ -1,6 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
+  Archive,
+  Bell,
+  Blocks,
+  Clock,
   FileCode2,
+  FolderGit2,
   FolderInput,
   GitBranch,
   Globe,
@@ -8,10 +14,13 @@ import {
   PanelBottom,
   PanelLeft,
   PanelRight,
+  Plug,
   Search,
   Settings,
   Sparkles,
   Terminal,
+  Wand2,
+  Workflow,
 } from 'lucide-react';
 import { useWorkbenchStore } from '@/stores/useWorkbenchStore';
 import { getRelativeDisplayPath } from '@/services/languageSupport';
@@ -44,14 +53,35 @@ export const CommandPalette: React.FC = () => {
   const setOpen = useWorkbenchStore((s) => s.setCommandPaletteOpen);
   const fileTree = useWorkbenchStore((s) => s.fileTree);
   const workspaceRoot = useWorkbenchStore((s) => s.workspaceRoot);
+  const recentFiles = useWorkbenchStore((s) => s.recentFiles);
+  const workspaceProfiles = useWorkbenchStore((s) => s.workspaceProfiles);
+  const activeWorkspaceProfileId = useWorkbenchStore(
+    (s) => s.activeWorkspaceProfileId
+  );
+
   const openFile = useWorkbenchStore((s) => s.openFile);
+  const openFileAtLocation = useWorkbenchStore((s) => s.openFileAtLocation);
   const openWorkspaceDialog = useWorkbenchStore((s) => s.openWorkspaceDialog);
+  const switchWorkspace = useWorkbenchStore((s) => s.switchWorkspace);
   const setActiveModule = useWorkbenchStore((s) => s.setActiveModule);
   const toggleSidebar = useWorkbenchStore((s) => s.toggleSidebar);
   const toggleBottomPanel = useWorkbenchStore((s) => s.toggleBottomPanel);
   const toggleRightPanel = useWorkbenchStore((s) => s.toggleRightPanel);
   const toggleSplitEditor = useWorkbenchStore((s) => s.toggleSplitEditor);
   const setTheme = useWorkbenchStore((s) => s.setTheme);
+  const setProjectSwitcherOpen = useWorkbenchStore(
+    (s) => s.setProjectSwitcherOpen
+  );
+  const setNotificationCenterOpen = useWorkbenchStore(
+    (s) => s.setNotificationCenterOpen
+  );
+  const triggerAdvancedSearch = useWorkbenchStore(
+    (s) => s.triggerAdvancedSearch
+  );
+  const formatActiveDocument = useWorkbenchStore(
+    (s) => s.formatActiveDocument
+  );
+  const runWorkspaceBackup = useWorkbenchStore((s) => s.runWorkspaceBackup);
 
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -66,6 +96,14 @@ export const CommandPalette: React.FC = () => {
   }, [open, quickOpenMode]);
 
   const actions: PaletteAction[] = useMemo(() => {
+    const recentActions: PaletteAction[] = recentFiles.slice(0, 6).map((rf) => ({
+      id: `recent-${rf.workspaceId}-${rf.path}`,
+      label: `${rf.name} — ${rf.path}`,
+      category: 'Recent',
+      icon: <Clock className="w-3.5 h-3.5 text-accent-secondary" />,
+      run: () => void openFileAtLocation(rf.path),
+    }));
+
     const files = flattenFiles(fileTree).map((f) => ({
       id: `open-${f.id}`,
       label: getRelativeDisplayPath(f.path, workspaceRoot),
@@ -75,8 +113,19 @@ export const CommandPalette: React.FC = () => {
     }));
 
     if (quickOpenMode) {
-      return files;
+      return [...recentActions, ...files];
     }
+
+    const workspaceSwitchActions: PaletteAction[] = workspaceProfiles
+      .filter((ws) => ws.id !== activeWorkspaceProfileId)
+      .slice(0, 5)
+      .map((ws) => ({
+        id: `ws-${ws.id}`,
+        label: `Switch Workspace: ${ws.name}`,
+        category: 'Workspace',
+        icon: <FolderGit2 className="w-3.5 h-3.5 text-accent-primary" />,
+        run: () => void switchWorkspace(ws.id),
+      }));
 
     const commands: PaletteAction[] = [
       {
@@ -85,6 +134,119 @@ export const CommandPalette: React.FC = () => {
         category: 'Workspace',
         icon: <FolderInput className="w-3.5 h-3.5 text-accent-primary" />,
         run: () => void openWorkspaceDialog(),
+      },
+      {
+        id: 'quick-project-switcher',
+        label: 'Workspace: Quick Switch Project...',
+        category: 'Workspace',
+        shortcut: 'Ctrl+Alt+P',
+        icon: <FolderGit2 className="w-3.5 h-3.5 text-accent-primary" />,
+        run: () => setProjectSwitcherOpen(true),
+      },
+      {
+        id: 'run-backup-now',
+        label: 'Workspace: Run Project Backup Now',
+        category: 'Backup',
+        icon: <Archive className="w-3.5 h-3.5 text-status-success" />,
+        run: () => void runWorkspaceBackup(),
+      },
+      {
+        id: 'mod-integrations',
+        label: 'Ecosystem: Open Integration Center',
+        category: 'Navigation',
+        shortcut: 'Ctrl+Shift+I',
+        icon: <Plug className="w-3.5 h-3.5 text-accent-primary" />,
+        run: () => setActiveModule('integrations'),
+      },
+      {
+        id: 'mod-marketplace',
+        label: 'Ecosystem: Open Extension Marketplace',
+        category: 'Navigation',
+        shortcut: 'Ctrl+Shift+M',
+        icon: <Blocks className="w-3.5 h-3.5 text-accent-secondary" />,
+        run: () => setActiveModule('marketplace'),
+      },
+      {
+        id: 'mod-workspaces',
+        label: 'Ecosystem: Open Workspaces & Backups',
+        category: 'Navigation',
+        icon: <FolderGit2 className="w-3.5 h-3.5 text-accent-primary" />,
+        run: () => setActiveModule('workspaces'),
+      },
+      {
+        id: 'mod-timeline',
+        label: 'Productivity: Open Activity Timeline',
+        category: 'Navigation',
+        shortcut: 'Ctrl+Alt+T',
+        icon: <Activity className="w-3.5 h-3.5 text-status-success" />,
+        run: () => setActiveModule('timeline'),
+      },
+      {
+        id: 'mod-automation',
+        label: 'Automation: Open Workflow Dashboard',
+        category: 'Automation',
+        shortcut: 'Ctrl+Alt+A',
+        icon: <Workflow className="w-3.5 h-3.5 text-accent-primary" />,
+        run: () => {
+          useWorkbenchStore.getState().setAutomationSection('dashboard');
+          setActiveModule('automation');
+        },
+      },
+      {
+        id: 'mod-automation-builder',
+        label: 'Automation: Open Visual Workflow Builder',
+        category: 'Automation',
+        icon: <Workflow className="w-3.5 h-3.5 text-accent-secondary" />,
+        run: () => {
+          useWorkbenchStore.getState().setAutomationSection('builder');
+          setActiveModule('automation');
+        },
+      },
+      {
+        id: 'mod-automation-monitor',
+        label: 'Automation: Open Execution Monitor',
+        category: 'Automation',
+        icon: <Activity className="w-3.5 h-3.5 text-status-success" />,
+        run: () => {
+          useWorkbenchStore.getState().setAutomationSection('monitor');
+          setActiveModule('automation');
+        },
+      },
+      {
+        id: 'mod-automation-schedules',
+        label: 'Automation: Manage Workflow Schedules',
+        category: 'Automation',
+        icon: <Clock className="w-3.5 h-3.5 text-accent-primary" />,
+        run: () => {
+          useWorkbenchStore.getState().setAutomationSection('schedules');
+          setActiveModule('automation');
+        },
+      },
+      {
+        id: 'toggle-notifications',
+        label: 'Productivity: Open Notification Center',
+        category: 'Navigation',
+        shortcut: 'Ctrl+Alt+N',
+        icon: <Bell className="w-3.5 h-3.5 text-accent-primary" />,
+        run: () => setNotificationCenterOpen(true),
+      },
+      {
+        id: 'advanced-search',
+        label: 'Search: Advanced Workspace Search',
+        category: 'Search',
+        shortcut: 'Ctrl+Shift+F',
+        icon: <Search className="w-3.5 h-3.5 text-accent-primary" />,
+        run: triggerAdvancedSearch,
+      },
+      {
+        id: 'format-document',
+        label: 'Editor: Format Active Document (Prettier)',
+        category: 'Editor',
+        shortcut: 'Alt+Shift+F',
+        icon: <Wand2 className="w-3.5 h-3.5 text-accent-secondary" />,
+        run: () => {
+          formatActiveDocument();
+        },
       },
       {
         id: 'mod-explorer',
@@ -97,13 +259,15 @@ export const CommandPalette: React.FC = () => {
         id: 'mod-git',
         label: 'View: Show Source Control',
         category: 'Navigation',
+        shortcut: 'Ctrl+Shift+G',
         icon: <GitBranch className="w-3.5 h-3.5 text-status-success" />,
         run: () => setActiveModule('git'),
       },
       {
         id: 'mod-api',
-        label: 'View: Open API Studio',
+        label: 'View: Open API & Webhook Studio',
         category: 'Navigation',
+        shortcut: 'Ctrl+Shift+A',
         icon: <Globe className="w-3.5 h-3.5 text-accent-primary" />,
         run: () => setActiveModule('api'),
       },
@@ -168,45 +332,56 @@ export const CommandPalette: React.FC = () => {
       },
       {
         id: 'focus-terminal',
-        label: 'Terminal: Focus Terminal Preview',
+        label: 'Terminal: Focus Integrated Terminal',
         category: 'Terminal',
+        shortcut: 'Ctrl+`',
         icon: <Terminal className="w-3.5 h-3.5 text-text-secondary" />,
         run: () => useWorkbenchStore.getState().setActiveBottomTab('terminal'),
       },
     ];
 
-    return [...commands, ...files];
+    return [...commands, ...workspaceSwitchActions, ...recentActions, ...files];
   }, [
     fileTree,
     workspaceRoot,
+    recentFiles,
+    workspaceProfiles,
+    activeWorkspaceProfileId,
     quickOpenMode,
     openFile,
+    openFileAtLocation,
     openWorkspaceDialog,
+    switchWorkspace,
     setActiveModule,
     toggleSidebar,
     toggleBottomPanel,
     toggleRightPanel,
     toggleSplitEditor,
     setTheme,
+    setProjectSwitcherOpen,
+    setNotificationCenterOpen,
+    triggerAdvancedSearch,
+    formatActiveDocument,
+    runWorkspaceBackup,
   ]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return actions.slice(0, 14);
+    if (!q) return actions.slice(0, 16);
     return actions
       .filter(
         (a) =>
           a.label.toLowerCase().includes(q) ||
           a.category.toLowerCase().includes(q)
       )
-      .slice(0, 16);
+      .slice(0, 20);
   }, [actions, query]);
 
   if (!open) return null;
 
   const execute = (action: PaletteAction) => {
-    action.run();
     setOpen(false);
+    action.run();
   };
 
   return (
@@ -244,8 +419,8 @@ export const CommandPalette: React.FC = () => {
             }}
             placeholder={
               quickOpenMode
-                ? 'Quick Open: Type a file name...'
-                : 'Type a command or search files...'
+                ? 'Quick Open: Type a recent or workspace file name...'
+                : 'Type a command, workspace, or file...'
             }
             className="w-full bg-transparent text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
           />
